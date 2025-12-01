@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <title>آکادمی دانیال ابراهیمی</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { margin:0; font-family:tahoma; color:#fff; background:radial-gradient(circle,#020617,#000); direction:rtl; }
+    header{text-align:center;padding:20px;}
+    h1{color:cyan;text-shadow:0 0 15px aqua;}
+    .btn{background:linear-gradient(45deg,#0ff,#6230ff);color:#fff;border:none;padding:10px 15px;margin:5px;border-radius:12px;cursor:pointer;box-shadow:0 0 10px aqua;font-size:1em;}
+    .btn:hover{transform:scale(1.05);}
+    section{margin:10px;padding:15px;background:#020617cc;border-radius:15px;box-shadow:0 0 15px aqua;}
+    textarea,input{width:100%;background:#000;color:#0f0;border-radius:10px;padding:8px;border:1px solid aqua;margin:5px 0;font-family:monospace;}
+    .card{background:#030712;padding:12px;border-radius:10px;margin:8px 0;border-right:3px solid cyan;}
+    .chatbox{height:200px;overflow:auto;background:#000;border-radius:12px;padding:8px;}
+    .msg{margin:5px 0;}
+    .user{color:#0ff;}
+    .bot{color:#0f0;}
+    footer{text-align:center;color:#aaa;padding:10px;font-size:0.9em;}
+    label{display:block;margin-top:8px;}
+    @media(max-width:600px){
+      h1{font-size:1.5em;}
+      .btn{padding:8px 12px;font-size:0.9em;}
+      textarea,input{font-size:0.9em;}
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🚀 آکادمی برنامه نویسی دانیال ابراهیمی</h1>
+  <div id="menu"></div>
+</header>
+
+<section id="content"></section>
+
+<footer>© 2025 – مربی: دانیال ابراهیمی</footer>
+
+<!-- Pyodide برای اجرای Python در مرورگر -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+<script>
+const content = document.getElementById("content");
+const menu = document.getElementById("menu");
+const TEACHER_PASSWORD = "danial";
+
+/* ===== زمان ورود یا ثبت نام ===== */
+function showAuth(){
+  content.innerHTML = `
+    <h2>ورود / ثبت نام</h2>
+    <div class="card">
+      <label>ایمیل:</label><input id="email" type="email">
+      <label>رمز عبور:</label><input id="password" type="password">
+      <button class="btn" onclick="login()">ورود</button>
+      <button class="btn" onclick="register()">ثبت نام</button>
+    </div>
+  `;
+}
+function register(){
+  let email = document.getElementById("email").value.trim();
+  let pass = document.getElementById("password").value.trim();
+  if(!email || !pass){ alert("لطفاً ایمیل و رمز را وارد کنید!"); return; }
+  if(localStorage.getItem("user_"+email)){ alert("این ایمیل قبلاً ثبت نام کرده است!"); return; }
+  let obj = { password: pass, progress: { pythonRuns:0, jsRuns:0 } };
+  localStorage.setItem("user_" + email, JSON.stringify(obj));
+  alert("✅ ثبت‌نام موفق! اکنون وارد شوید.");
+}
+function login(){
+  let email = document.getElementById("email").value.trim();
+  let pass = document.getElementById("password").value.trim();
+  let data = localStorage.getItem("user_" + email);
+  if(!data){ alert("ایمیل ثبت نشده است."); return; }
+  data = JSON.parse(data);
+  if(data.password !== pass){ alert("رمز عبور اشتباه است."); return; }
+  window.currentUser = email;
+  showMenu();
+  renderProgressChart(); // در بدو ورود نمودار را نمایش بده
+}
+
+/* ===== منوی اصلی بعد ورود ===== */
+function showMenu(){
+  menu.innerHTML = `
+    <button class="btn" onclick="openPython()">🐍 Python</button>
+    <button class="btn" onclick="openCpp()">⚙ C++</button>
+    <button class="btn" onclick="openJs()">🌐 JS</button>
+    <button class="btn" onclick="openChat()">🤖 چت بات</button>
+    <button class="btn" onclick="openTeacher()">👨‍🏫 پنل مربی</button>
+    <button class="btn" onclick="showProgress()">📈 پیشرفت</button>
+  `;
+  content.innerHTML = `
+    <div class="card">👨‍🏫 مربی: دانیال ابراهیمی</div>
+    <div class="card">آموزش‌ها و تمرین‌ها برای شما آماده است. زبان مورد نظر خود را انتخاب کنید.</div>
+  `;
+}
+
+/* ===== داده‌های پیش‌فرض چت بات ===== */
+let answers = {
+  "سلام":"سلام 😄 خوش آمدید!",
+  "پایتون":"پایتون زبان ساده و قدرتمند است.",
+  "C++":"C++ زبان صنعتی و سریع است.",
+  "JS":"JavaScript برای وب بسیار کاربرد دارد.",
+  "if":"دستور if برای شرط استفاده می‌شود.",
+  "حلقه":"حلقه برای اجرای تکرار دستورات است.",
+  "تابع":"تابع مجموعه‌ای از دستورات برای انجام یک کار است.",
+  "دانیال":"مدرس تمامی دوره‌ها: دانیال ابراهیمی 😎"
+};
+
+/* ===== پنل مربی ===== */
+function openTeacher(){
+  let pass = prompt("رمز ورود مربی:");
+  if(pass !== TEACHER_PASSWORD){ alert("❌ رمز اشتباه!"); return; }
+  content.innerHTML = `
+    <h2>👨‍🏫 پنل مربی</h2>
+    <label>سوال:</label><input id="key">
+    <label>جواب:</label><input id="value">
+    <button class="btn" onclick="addAnswer()">افزودن</button>
+    <div class="card">سوالات فعلی ربات:<div id="list"></div></div>
+  `;
+  showList();
+}
+function addAnswer(){
+  let k = document.getElementById("key").value.trim();
+  let v = document.getElementById("value").value.trim();
+  if(!k || !v){ alert("فیلد خالی است"); return; }
+  answers[k] = v;
+  alert("✅ اضافه شد");
+  showList();
+}
+function showList(){
+  let area = document.getElementById("list");
+  area.innerHTML = "";
+  for(let k in answers){
+    area.innerHTML += `<div>${k} → ${answers[k]}</div>`;
+  }
+}
+
+/* ===== چت بات ===== */
+function openChat(){
+  content.innerHTML = `
+    <h2>🤖 چت بات آموزشی</h2>
+    <div class="chatbox" id="chat"></div>
+    <input id="msg" placeholder="سوال خود را بنویس">
+    <button class="btn" onclick="sendMsg()">ارسال</button>
+  `;
+}
+function sendMsg(){
+  let txt = document.getElementById("msg").value.trim();
+  if(!txt) return;
+  document.getElementById("chat").innerHTML += `<div class="msg user">👤 ${txt}</div>`;
+  document.getElementById("msg").value = "";
+  let reply = answers[txt] || "🤖 متاسفم، این سؤال را بلد نیستم!";
+  setTimeout(()=>{
+    document.getElementById("chat").innerHTML += `<div class="msg bot">${reply}</div>`;
+    let cb = document.getElementById("chat");
+    cb.scrollTop = cb.scrollHeight;
+  }, 300);
+}
+
+/* ===== Python ===== */
+async function openPython(){
+  content.innerHTML = `
+    <h2>🐍 آموزش Python</h2>
+
+    <div class="card"><b>1️⃣ متغیرها و نوع داده‌ها</b><br>
+    متغیرها محل ذخیره داده هستند.<br>
+    مثال:<br>
+    <pre>age = 15
+name = "Ali"
+height = 1.75
+is_student = True
+print(name, "سن:", age, "قد:", height, "دانش‌آموز:", is_student)</pre>
+    </div>
+
+    <div class="card"><b>2️⃣ شرط‌ها (if)</b><br>
+    <pre>if age >= 18:
+    print("بالغ")
+else:
+    print("نوجوان")</pre>
+    </div>
+
+    <div class="card"><b>3️⃣ حلقه‌ها (for)</b><br>
+    <pre>for i in range(5):
+    print("شماره:", i)</pre>
+    </div>
+
+    <div class="card"><b>4️⃣ توابع (def)</b><br>
+    <pre>def greet(name):
+    print("سلام", name)
+greet("Ali")</pre>
+    </div>
+
+    <textarea id="pycode" placeholder="تمرین Python..."></textarea>
+    <button class="btn" onclick="runPython()">اجرا</button>
+    <pre id="pyoutput"></pre>
+  `;
+  window.pyodide = await loadPyodide();
+}
+async function runPython(){
+  try {
+    let code = document.getElementById("pycode").value;
+    let out = await pyodide.runPythonAsync(code);
+    document.getElementById("pyoutput").innerText = out;
+    // ذخیره پیشرفت
+    let user = JSON.parse(localStorage.getItem("user_"+window.currentUser));
+    user.progress.pythonRuns = (user.progress.pythonRuns || 0) + 1;
+    localStorage.setItem("user_"+window.currentUser, JSON.stringify(user));
+  } catch(err){
+    document.getElementById("pyoutput").innerText = err;
+  }
+}
+
+/* ===== C++ (تنها آموزش + تمرین متن) ===== */
+function openCpp(){
+  content.innerHTML = `
+    <h2>⚙ آموزش C++</h2>
+
+    <div class="card"><b>1️⃣ متغیرها و نوع داده</b><br>
+    int, float, string, bool<br>
+    مثال:<br>
+    <pre>int age = 20;
+string name = "Ali";</pre></div>
+
+    <div class="card"><b>2️⃣ شرط (if)</b><br>
+    <pre>if(age >= 18)
+    cout << name << " بالغ است" << endl;
+else
+    cout << name << " نوجوان است" << endl;</pre></div>
+
+    <div class="card"><b>3️⃣ حلقه (for)</b><br>
+    <pre>for(int i=0; i<5; i++)
+    cout << "شماره: " << i << endl;</pre></div>
+
+    <div class="card"><b>4️⃣ توابع (function)</b><br>
+    <pre>void greet(string name){
+    cout << "سلام " << name << endl;
+}</pre></div>
+
+    <textarea placeholder="تمرین C++ — در این مرورگر اجرا نمی‌شود"></textarea>
+  `;
+}
+
+/* ===== JavaScript ===== */
+function openJs(){
+  content.innerHTML = `
+    <h2>🌐 آموزش JavaScript</h2>
+
+    <div class="card"><b>1️⃣ متغیرها</b><br>
+    let, const, var<br>
+    مثال:<br>
+    <pre>let age = 16;
+let name = "Ali";</pre></div>
+
+    <div class="card"><b>2️⃣ شرط (if)</b><br>
+    <pre>if(age >= 18){
+    alert(name + " بالغ است");
+} else {
+    alert(name + " نوجوان است");
+}</pre></div>
+
+    <div class="card"><b>3️⃣ حلقه (for)</b><br>
+    <pre>for(let i=0; i<5; i++){
+    console.log("شماره:", i);
+}</pre></div>
+
+    <div class="card"><b>4️⃣ توابع (function)</b><br>
+    <pre>function greet(name){
+    console.log("سلام " + name);
+}
+greet("Ali");</pre></div>
+
+    <textarea id="jscode" placeholder="تمرین JS..."></textarea>
+    <button class="btn" onclick="runJs()">اجرا</button>
+    <pre id="jsoutput"></pre>
+  `;
+}
+function runJs(){
+  try {
+    let code = document.getElementById("jscode").value;
+    let out = eval(code);
+    document.getElementById("jsoutput").innerText = out === undefined ? "✅ اجرا شد" : out;
+    // ذخیره پیشرفت
+    let user = JSON.parse(localStorage.getItem("user_"+window.currentUser));
+    user.progress.jsRuns = (user.progress.jsRuns || 0) + 1;
+    localStorage.setItem("user_"+window.currentUser, JSON.stringify(user));
+  } catch(err){
+    document.getElementById("jsoutput").innerText = err;
+  }
+}
+
+/* ===== نمودار پیشرفت ===== */
+function showProgress(){
+  let user = JSON.parse(localStorage.getItem("user_"+window.currentUser));
+  let py = user.progress.pythonRuns || 0;
+  let js = user.progress.jsRuns || 0;
+  content.innerHTML = `
+    <h2>📈 پیشرفت شما</h2>
+    <canvas id="chart" width="300" height="200"></canvas>
+  `;
+  new Chart(document.getElementById("chart"), {
+    type: 'bar',
+    data: {
+      labels: ['Python','JavaScript'],
+      datasets: [{
+        label: 'تعداد اجراها',
+        data: [py, js],
+        backgroundColor: ['#36a2eb','#ff6384']
+      }]
+    },
+    options: {
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+/* ===== شروع ===== */
+showAuth();
+</script>
+</body>
+</html>
